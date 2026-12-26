@@ -7,6 +7,7 @@
 #include "editor.h"
 #include "markdown.h"
 #include "common/widgets/spacing.h"
+#include "source/code-colours.h"
 
 #define HOVER_DELAY_MILLISECONDS 400
 #define TEXT_WIDTH_CHARACTERS 80
@@ -78,81 +79,16 @@ static GtkWidget *create_problem_card(const Diagnostic *problem) {
 /* ==================================== Documentation cards ==================================== */
 
 
-/* Writes the look of the highlighting tags at a spot as Pango span attributes. Tags come lowest priority first and
- * often overlap, so each attribute takes the last tag that sets it, as Pango allows each only once in a span */
-static void append_tag_attributes(GString *attributes, GtkTextIter *iter) {
-	g_autoptr(GSList) tags = gtk_text_iter_get_tags(iter);
-	GdkRGBA chosen_colour = {0};
-	gboolean has_chosen_colour = FALSE, is_italic = FALSE;
-	int chosen_weight = 0;
-	for (GSList *item = tags; item; item = item->next) {
-		gboolean has_colour = FALSE, has_weight = FALSE, has_style = FALSE;
-		GdkRGBA *colour = NULL;
-		int weight = 0;
-		PangoStyle style = PANGO_STYLE_NORMAL;
-		g_object_get(item->data, "foreground-set", &has_colour, "foreground-rgba", &colour, "weight-set", &has_weight,
-			"weight", &weight, "style-set", &has_style, "style", &style, NULL);
-		if (has_colour && colour) {
-			chosen_colour = *colour;
-			has_chosen_colour = TRUE;
-		}
-		if (has_weight)
-			chosen_weight = weight;
-		if (has_style)
-			is_italic = style == PANGO_STYLE_ITALIC;
-		if (colour)
-			gdk_rgba_free(colour);
-	}
-	if (has_chosen_colour)
-		g_string_append_printf(attributes, " foreground=\"#%02x%02x%02x\"", (int)(chosen_colour.red * 255),
-			(int)(chosen_colour.green * 255), (int)(chosen_colour.blue * 255));
-	if (chosen_weight)
-		g_string_append_printf(attributes, " weight=\"%d\"", chosen_weight);
-	if (is_italic)
-		g_string_append(attributes, " style=\"italic\"");
-}
-
-
-/* Highlights the code with the editor's language and colours, then writes it as label markup, since a text view
- * lays out lazily and would be measured too short inside the card */
-static char *highlight_code(const char *code, GtkSourceLanguage *language, GtkSourceStyleScheme *scheme) {
-	/* A buffer with a language must be asked for differently from one without, which refuses a missing language */
-	g_autoptr(GtkSourceBuffer) buffer = language ? gtk_source_buffer_new_with_language(language)
-		: gtk_source_buffer_new(NULL);
-	gtk_source_buffer_set_style_scheme(buffer, scheme);
-	gtk_text_buffer_set_text(GTK_TEXT_BUFFER(buffer), code, -1);
-	GtkTextIter start, end;
-	gtk_text_buffer_get_bounds(GTK_TEXT_BUFFER(buffer), &start, &end);
-	gtk_source_buffer_ensure_highlight(buffer, &start, &end);
-	GString *markup = g_string_new(NULL);
-	for (GtkTextIter iter = start; !gtk_text_iter_is_end(&iter);) {
-		GtkTextIter next = iter;
-		if (!gtk_text_iter_forward_to_tag_toggle(&next, NULL))
-			next = end;
-		g_autofree char *text = gtk_text_iter_get_text(&iter, &next);
-		g_autofree char *escaped = g_markup_escape_text(text, -1);
-		g_autoptr(GString) attributes = g_string_new(NULL);
-		append_tag_attributes(attributes, &iter);
-		if (attributes->len)
-			g_string_append_printf(markup, "<span%s>%s</span>", attributes->str, escaped);
-		else
-			g_string_append(markup, escaped);
-		iter = next;
-	}
-	return g_string_free(markup, FALSE);
-}
-
-
 static GtkWidget *create_code_view(const char *code, const char *language_name, GtkSourceView *editor_view) {
 	GtkSourceBuffer *editor_buffer = GTK_SOURCE_BUFFER(gtk_text_view_get_buffer(GTK_TEXT_VIEW(editor_view)));
-	GtkSourceLanguage *language = language_name && *language_name ? gtk_source_language_manager_get_language(
-		gtk_source_language_manager_get_default(), language_name) : NULL;
 	/* Only a sample without a named language takes the file's own, since highlighting man pages or other text as
 	 * the file's language colours words that mean nothing there */
-	gboolean is_named = language_name && *language_name;
-	g_autofree char *markup = highlight_code(code, is_named ? language : gtk_source_buffer_get_language(editor_buffer),
-		gtk_source_buffer_get_style_scheme(editor_buffer));
+	GtkSourceLanguage *language = language_name && *language_name ? find_code_language(language_name)
+		: gtk_source_buffer_get_language(editor_buffer);
+	g_autofree char *markup = g_markup_escape_text(code, -1);
 	GtkWidget *label = create_text_label(markup, "code-text");
+	if (language)
+		colour_code(GTK_LABEL(label), language);
 	gtk_label_set_wrap_mode(GTK_LABEL(label), PANGO_WRAP_CHAR);
 	gtk_widget_add_css_class(label, "hover-code");
 	return label;
@@ -196,7 +132,8 @@ static GtkWidget *create_documentation(const char *markdown, GtkSourceView *edit
 			flush_paragraph(box, paragraph);
 		} else {
 			g_autofree char *markup = convert_markdown_line(line);
-			g_string_append_printf(paragraph, "%s%s", paragraph->len ? " " : "", markup);
+			gboolean is_item = g_str_has_prefix(trimmed, "- ") || g_str_has_prefix(trimmed, "* ");
+			g_string_append_printf(paragraph, "%s%s", !paragraph->len ? "" : is_item ? "\n" : " ", markup);
 		}
 	}
 	if (is_in_code && code->len)

@@ -1,10 +1,10 @@
 #include <string.h>
 
 #include <adwaita.h>
-#include <gtksourceview/gtksource.h>
 
 #include "lang/en.h"
 #include "common/themes/themes.h"
+#include "source/code-colours.h"
 #include "settings-dialog.h"
 #include "settings.h"
 #include "terminal/terminal.h"
@@ -156,11 +156,8 @@ static void fill_page(AdwPreferencesDialog *dialog, AdwPreferencesPage *page) {
 }
 
 
-/* Code outside the editor takes the theme's text colours, and the editor reads the same theme files again when
- * they change on disk */
+/* Code outside the editor takes the theme's text colours */
 static void on_themes_changed(gboolean has_read_files, gpointer data) {
-	if (has_read_files)
-		gtk_source_style_scheme_manager_force_rescan(gtk_source_style_scheme_manager_get_default());
 	GdkRGBA background, foreground;
 	gboolean has_text = get_theme_text_colours(&background, &foreground);
 	set_terminal_background(has_text ? &background : NULL);
@@ -195,8 +192,7 @@ static void on_scheme_setting_changed(const char *key, gpointer data) {
 
 
 void register_themes(void) {
-	gtk_source_style_scheme_manager_append_search_path(gtk_source_style_scheme_manager_get_default(),
-		"resource://" BUNDLED_THEMES_RESOURCE);
+	share_themes();
 	register_settings(THEME_SETTINGS, G_N_ELEMENTS(THEME_SETTINGS));
 	add_settings_page_content(PAGE_ID, fill_page);
 	watch_themes(on_themes_changed, NULL);
