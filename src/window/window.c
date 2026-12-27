@@ -16,6 +16,7 @@
 #include "terminal/terminal.h"
 #include "window-private.h"
 #include "common/widgets/spacing.h"
+#include "common/widgets/toasts.h"
 #include "common/window/file-drop.h"
 
 /* The interface text size in pixels, which may go below the default for small screens */
@@ -359,10 +360,7 @@ void refresh_window_for_editor(Window *window) {
 
 
 void show_window_message(Window *window, const char *message) {
-	/* Messages hold paths and error texts, which are plain text and never markup */
-	AdwToast *toast = adw_toast_new(message);
-	adw_toast_set_use_markup(toast, FALSE);
-	adw_toast_overlay_add_toast(ADW_TOAST_OVERLAY(window->toasts), toast);
+	adw_toast_overlay_add_toast(ADW_TOAST_OVERLAY(window->toasts), create_message_toast(message));
 }
 
 
