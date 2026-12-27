@@ -3,6 +3,7 @@ name: Nightly build
 on:
   schedule:
     - cron: '0 0 * * *'
+      timezone: Europe/Berlin
   workflow_dispatch:
 
 permissions:
