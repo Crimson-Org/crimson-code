@@ -8,12 +8,10 @@
 	<description>
 		<p>A code editor that opens at once and loads the project, language servers and terminal in the background.</p>
 	</description>
-	<developer id="io.github.CrimsonOrg">
+	<developer id="io.github.crimsonorg">
 		<name>Crimson</name>
 	</developer>
-	<releases>
-		<release version="0.1.0" date="2026-10-18"/>
-	</releases>
+	<url type="homepage">https://github.com/Crimson-Org/crimson-code</url>
 	<launchable type="desktop-id">io.github.CrimsonOrg.CrimsonCode.desktop</launchable>
 	<provides>
 		<binary>crimson-code</binary>

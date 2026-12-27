@@ -5,6 +5,7 @@
 
 #include "lang/en.h"
 #include "build/json.h"
+#include "common/app/identity.h"
 #include "lsp.h"
 
 #define CONTENT_LENGTH_HEADER "Content-Length:"
